@@ -1,0 +1,776 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>HOOPX - Basketball SNS</title>
+  <link rel="manifest" href="./manifest.json" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    html, body { background:#020617; color:#f8fafc; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; -webkit-tap-highlight-color:transparent; }
+    .scrollbar-hide::-webkit-scrollbar { display:none; }
+    @keyframes popHeart { 0%{transform:translate(-50%,-50%) scale(.4);opacity:0} 40%{transform:translate(-50%,-50%) scale(1.25);opacity:1} 100%{transform:translate(-50%,-50%) scale(1);opacity:0} }
+    .animate-pop { animation:popHeart .7s ease-out forwards; pointer-events:none; }
+    @keyframes slideUp { from{transform:translateY(100%)} to{transform:translateY(0)} }
+    .slide-up { animation:slideUp .2s ease-out; }
+  </style>
+</head>
+<body class="min-h-screen flex justify-center bg-slate-950">
+  <div class="w-full max-w-[480px] min-h-screen bg-slate-950 border-x border-slate-900 flex flex-col relative pb-20">
+    <header class="sticky top-0 z-30 bg-slate-950/90 backdrop-blur border-b border-slate-800 px-4 h-14 flex items-center justify-between">
+      <div class="flex items-center gap-2 cursor-pointer" onclick="switchView('home'); resetFilters();">
+        <div class="w-8 h-8 rounded-full bg-gradient-to-tr from-orange-600 to-amber-400 flex items-center justify-center text-base">🏀</div>
+        <span class="font-black text-lg">HOOP<span class="text-orange-500">X</span></span>
+      </div>
+      <div class="flex items-center gap-2">
+        <button onclick="openNotifications()" class="relative w-8 h-8 rounded-full bg-slate-900 border border-slate-800 flex items-center justify-center text-sm">
+          🔔<span id="notifDot" class="hidden absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-orange-500"></span>
+        </button>
+        <button onclick="toggleLang()" id="langBtn" class="px-2.5 py-1 rounded-full bg-slate-900 border border-slate-700 text-[11px] font-bold">🌐 EN</button>
+        <div id="headerAuthArea"></div>
+      </div>
+    </header>
+
+    <main id="mainContent" class="flex-1"></main>
+
+    <button onclick="openPostModal()" id="fabPost" class="fixed bottom-20 right-4 sm:right-[calc(50%-224px)] w-14 h-14 rounded-full bg-gradient-to-tr from-orange-600 to-amber-500 text-white text-2xl font-bold shadow-xl shadow-orange-500/40 flex items-center justify-center z-30">＋</button>
+
+    <nav class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[480px] bg-slate-950/95 backdrop-blur border-t border-slate-800 z-40 px-1 py-1.5 flex justify-around">
+      <button onclick="switchView('home')" class="bottom-nav-btn flex flex-col items-center gap-0.5 py-1 px-2 text-orange-500" data-view="home">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><path d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1v-9.5z"/></svg>
+        <span class="text-[10px] font-semibold" data-i18n="navHome">ホーム</span>
+      </button>
+      <button onclick="switchView('explore')" class="bottom-nav-btn flex flex-col items-center gap-0.5 py-1 px-2 text-slate-400" data-view="explore">
+        <span class="text-xl leading-none">🔍</span><span class="text-[10px] font-semibold" data-i18n="navExplore">発見</span>
+      </button>
+      <button onclick="switchView('board')" class="bottom-nav-btn flex flex-col items-center gap-0.5 py-1 px-2 text-slate-400" data-view="board">
+        <span class="text-xl leading-none">💬</span><span class="text-[10px] font-semibold" data-i18n="navBoard">掲示板</span>
+      </button>
+      <button onclick="switchView('court')" class="bottom-nav-btn flex flex-col items-center gap-0.5 py-1 px-2 text-slate-400" data-view="court">
+        <span class="text-xl leading-none">📍</span><span class="text-[10px] font-semibold" data-i18n="navCourt">コート</span>
+      </button>
+      <button onclick="switchView('profile')" class="bottom-nav-btn flex flex-col items-center gap-0.5 py-1 px-2 text-slate-400" data-view="profile">
+        <span class="text-xl leading-none">👤</span><span class="text-[10px] font-semibold" data-i18n="navProfile">マイページ</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- 登録・編集・別アカウント作成モーダル -->
+  <div id="authModal" class="hidden fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-end sm:items-center justify-center">
+    <div class="bg-slate-900 border-t sm:border border-slate-700 rounded-t-3xl sm:rounded-3xl max-w-[480px] w-full p-5 space-y-3 slide-up max-h-[90vh] overflow-y-auto">
+      <div class="flex justify-between items-center">
+        <h2 class="text-base font-bold" id="authModalTitle" data-i18n="registerTitle">無料アカウント登録</h2>
+        <button onclick="closeModal('authModal')" class="w-8 h-8 rounded-full bg-slate-800 text-slate-400">✕</button>
+      </div>
+      <div class="flex items-center gap-3 bg-slate-950/70 p-3 rounded-2xl border border-slate-800">
+        <div id="avatarPreviewBox" class="w-16 h-16 rounded-full bg-slate-800 border-2 border-orange-500 flex items-center justify-center text-2xl overflow-hidden shrink-0">🏀</div>
+        <div class="space-y-1.5 flex-1">
+          <div class="text-xs font-bold">プロフィール写真（アイコン）</div>
+          <div class="flex gap-2">
+            <input id="avatarInput" type="file" accept="image/*" class="hidden" onchange="handleAvatarSelect(event)" />
+            <label for="avatarInput" class="px-3 py-1.5 rounded-lg bg-orange-500/20 border border-orange-500/40 text-orange-300 text-[11px] font-bold cursor-pointer">📷 写真を選ぶ</label>
+            <button type="button" onclick="clearAvatar()" class="px-2.5 py-1.5 rounded-lg bg-slate-800 text-slate-400 text-[11px]">削除</button>
+          </div>
+        </div>
+      </div>
+      <input id="regName" type="text" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm" placeholder="プレイヤー名 * (例: Kaito #7)" />
+      <div class="grid grid-cols-3 gap-2">
+        <select id="regPos" class="bg-slate-800 border border-slate-700 rounded-xl px-2.5 py-2.5 text-sm"><option>PG</option><option>SG</option><option>SF</option><option>PF</option><option>C</option></select>
+        <input id="regHeight" type="number" class="bg-slate-800 border border-slate-700 rounded-xl px-2.5 py-2.5 text-sm" placeholder="身長cm" />
+        <input id="regExp" type="text" class="bg-slate-800 border border-slate-700 rounded-xl px-2.5 py-2.5 text-sm" placeholder="バスケ歴" />
+      </div>
+      <input id="regArea" type="text" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm" placeholder="活動エリア (例: Tokyo)" />
+      <input id="regBio" type="text" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm" placeholder="好きなチーム・プレースタイル" />
+      <button onclick="saveUserAccount()" class="w-full py-3 rounded-xl bg-orange-500 font-bold text-sm text-white" data-i18n="registerBtn">保存して始める（無料）</button>
+    </div>
+  </div>
+
+  <!-- オンボーディングモーダル（ジャンル選択のみ・Botなし） -->
+  <div id="onboardingModal" class="hidden fixed inset-0 bg-black/85 backdrop-blur-sm z-50 flex items-end sm:items-center justify-center">
+    <div id="onboardingContent" class="bg-slate-900 border-t sm:border border-slate-700 rounded-t-3xl sm:rounded-3xl max-w-[480px] w-full p-5 space-y-4 slide-up max-h-[90vh] overflow-y-auto"></div>
+  </div>
+
+  <!-- 新規投稿モーダル -->
+  <div id="postModal" class="hidden fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-end sm:items-center justify-center">
+    <div class="bg-slate-900 border-t sm:border border-slate-700 rounded-t-3xl sm:rounded-3xl max-w-[480px] w-full p-5 space-y-3 slide-up max-h-[92vh] overflow-y-auto">
+      <div class="flex justify-between items-center">
+        <h2 class="text-base font-bold" data-i18n="postModalTitle">新規投稿</h2>
+        <button onclick="closeModal('postModal')" class="w-8 h-8 rounded-full bg-slate-800 text-slate-400">✕</button>
+      </div>
+      <select id="postCategory" onchange="togglePostFields()" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2.5 text-sm">
+        <option value="highlight">🔥 ハイライト・練習成果 / Practice</option>
+        <option value="trick">🎯 トリックショット / Trick Shot</option>
+        <option value="recruit">🤝 チームメンバー募集 / Team Recruit</option>
+        <option value="pickup">📍 コート・ピックアップ募集 / Pickup Game</option>
+      </select>
+      <div id="recruitFields" class="hidden bg-slate-800/70 p-3 rounded-xl border border-slate-700 space-y-2">
+        <div class="grid grid-cols-2 gap-2">
+          <input id="recArea" type="text" class="bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-2 text-xs" placeholder="場所 (例: 渋谷体育館)" />
+          <input id="recPos" type="text" class="bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-2 text-xs" placeholder="募集Pos (例: C/PF)" />
+        </div>
+        <input id="recLevel" type="text" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-2 text-xs" placeholder="レベル感 (例: 中級)" />
+      </div>
+      <div id="pickupFields" class="hidden bg-slate-800/70 p-3 rounded-xl border border-emerald-500/30 space-y-2">
+        <div class="grid grid-cols-2 gap-2">
+          <input id="pickCourt" type="text" class="bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-2 text-xs" placeholder="施設名 (例: 代々木公園)" />
+          <input id="pickCity" type="text" class="bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-2 text-xs" placeholder="エリア (例: 渋谷区)" />
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <select id="pickFacility" class="bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-2 text-xs"><option value="park">🌳 公園(予約不要)</option><option value="gym">🏟️ 体育館(要予約)</option></select>
+          <input id="pickTime" type="text" class="bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-2 text-xs" placeholder="日時 (例: 今日19:00)" />
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <input id="pickTel" type="text" class="bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-2 text-xs" placeholder="電話番号(任意)" />
+          <input id="pickUrl" type="text" class="bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-2 text-xs" placeholder="HP URL(任意)" />
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <select id="pickFormat" class="bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-2 text-xs"><option>3x3</option><option>5on5</option><option>1on1</option></select>
+          <input id="pickMax" type="number" class="bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-2 text-xs" value="8" />
+        </div>
+      </div>
+      <textarea id="postText" rows="3" class="w-full bg-slate-800 border border-slate-700 rounded-xl p-3 text-sm" placeholder="プレー解説やハッシュタグを書こう！ #バスケ #3P"></textarea>
+      <div class="border-2 border-dashed border-slate-700 rounded-xl p-3 text-center bg-slate-950/50">
+        <input id="videoInput" type="file" accept="video/*" class="hidden" onchange="handleVideoSelect(event)" />
+        <label for="videoInput" class="cursor-pointer block">
+          <div class="text-xl">🎬</div>
+          <div class="text-xs font-bold text-orange-400" data-i18n="uploadLabel">動画を選択（最大60秒・端末に保存）</div>
+          <div id="videoStatus" class="text-[11px] text-slate-400">MP4 / MOV (Max 60s)</div>
+        </label>
+        <video id="videoPreview" class="hidden w-full max-h-44 rounded-lg mt-2 bg-black" controls playsinline></video>
+      </div>
+      <button onclick="submitPost()" class="w-full py-3 rounded-xl bg-orange-500 font-bold text-sm text-white" data-i18n="submitPostBtn">シェアする</button>
+    </div>
+  </div>
+
+  <!-- 新規スレ作成モーダル -->
+  <div id="threadModal" class="hidden fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-end sm:items-center justify-center">
+    <div class="bg-slate-900 border-t sm:border border-slate-700 rounded-t-3xl sm:rounded-3xl max-w-[480px] w-full p-5 space-y-3 slide-up">
+      <div class="flex justify-between items-center">
+        <h2 class="text-base font-bold">💬 新しいスレッドを立てる</h2>
+        <button onclick="closeModal('threadModal')" class="w-8 h-8 rounded-full bg-slate-800 text-slate-400">✕</button>
+      </div>
+      <select id="threadBoardCat" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2.5 text-sm">
+        <option value="bleague">🇯🇵 Bリーグ実況・応援</option><option value="nba">🇺🇸 NBA実況・応援</option><option value="talk">🗣️ バスケ雑談</option>
+      </select>
+      <input id="threadTitle" type="text" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm" placeholder="スレタイ (例: 20時からキングス応援しよう！)" />
+      <textarea id="threadFirstPost" rows="3" class="w-full bg-slate-800 border border-slate-700 rounded-xl p-3 text-sm" placeholder=">>1 の書き込み内容"></textarea>
+      <button onclick="createThread()" class="w-full py-3 rounded-xl bg-orange-500 font-bold text-sm text-white">スレッドを作成</button>
+    </div>
+  </div>
+
+  <!-- 汎用モーダル -->
+  <div id="playerModal" class="hidden fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-end sm:items-center justify-center">
+    <div id="playerModalContent" class="bg-slate-900 border-t sm:border border-slate-700 rounded-t-3xl sm:rounded-3xl max-w-[480px] w-full p-5 space-y-4 slide-up max-h-[85vh] overflow-y-auto"></div>
+  </div>
+
+<script>
+const STORAGE_KEY = "hoopx_persistent_v7";
+const VIDEO_DB = "hoopx_video_store";
+const VIDEO_ST = "videos";
+
+function openVideoDB() {
+  return new Promise((res, rej) => {
+    const r = indexedDB.open(VIDEO_DB, 1);
+    r.onupgradeneeded = () => { if (!r.result.objectStoreNames.contains(VIDEO_ST)) r.result.createObjectStore(VIDEO_ST); };
+    r.onsuccess = () => res(r.result);
+    r.onerror = () => rej(r.error);
+  });
+}
+async function saveVideoBlob(k, b) { try { (await openVideoDB()).transaction(VIDEO_ST, "readwrite").objectStore(VIDEO_ST).put(b, k); } catch {} }
+async function loadVideoBlob(k) {
+  try {
+    const db = await openVideoDB();
+    return await new Promise(res => {
+      const r = db.transaction(VIDEO_ST, "readonly").objectStore(VIDEO_ST).get(k);
+      r.onsuccess = () => res(r.result || null); r.onerror = () => res(null);
+    });
+  } catch { return null; }
+}
+
+const i18n = {
+  ja: { navHome:"ホーム", navExplore:"発見", navBoard:"掲示板", navCourt:"コート", navProfile:"マイページ", tabAll:"すべて", tabFollowing:"フォロー中", tabHighlight:"ハイライト", tabTrick:"トリック", tabRecruit:"募集", loginBtn:"無料登録", clear:"クリア", registerTitle:"無料アカウント登録", registerBtn:"保存して始める（無料）", postModalTitle:"新規投稿", uploadLabel:"動画を選択（最大60秒・端末に保存）", submitPostBtn:"シェアする", videoTooLong:"動画は最大60秒までです！", needAuth:"無料会員登録が必要です。", commentPlaceholder:"コメントを入力...", applyBtn:"チームに応募する", appliedMsg:"応募を送りました！", translateBtn:"🌐 翻訳", hideTransBtn:"🌐 原文", searchPlaceholder:"検索 (#タグ, 選手名, エリア)...", pickupSub:"📍 マイコート＆検索", teamSub:"🤝 チーム募集", joinBtn:"参加する", joinedBtn:"✓ 参加予定", editProfile:"編集" },
+  en: { navHome:"Home", navExplore:"Explore", navBoard:"Board", navCourt:"Courts", navProfile:"Profile", tabAll:"All", tabFollowing:"Following", tabHighlight:"Highlights", tabTrick:"Tricks", tabRecruit:"Recruit", loginBtn:"Sign Up", clear:"Clear", registerTitle:"Free Sign Up", registerBtn:"Save & Start Free", postModalTitle:"New Post", uploadLabel:"Select Video (Max 60s)", submitPostBtn:"Share", videoTooLong:"Max 60 seconds!", needAuth:"Please sign up first.", commentPlaceholder:"Reply...", applyBtn:"Apply", appliedMsg:"Sent!", translateBtn:"🌐 Translate", hideTransBtn:"🌐 Original", searchPlaceholder:"Search...", pickupSub:"📍 My Courts", teamSub:"🤝 Team Recruit", joinBtn:"Join", joinedBtn:"✓ Going", editProfile:"Edit" }
+};
+
+const todayStr = () => new Date().toISOString().slice(0, 10);
+const t = k => i18n[state.lang][k] || k;
+const esc = s => String(s).replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+
+// ゲスト閲覧専用プレビュー（会員登録完了後にすべて削除されます）
+const guestPosts = [{
+  id: 1, author: { name:"Sample_Player (例)", pos:"PG", height:174, exp:"9年", area:"Tokyo", bio:"登録前サンプル", avatar:null, postStreak:3 },
+  category:"highlight", time:"12m", createdDate:todayStr(), text:"【登録前サンプル】登録するとこのサンプルは消え、会員同士のみの空間になります！#バスケ", translatedText:"[Sample] Disappears after sign up!", showTranslation:false,
+  duration:42, videoGrad:"from-orange-950 via-slate-900 to-slate-950", videoIcon:"🏀💨", videoTitle:"Corner 3pt Drill (Sample)", videoUrl:null, and1:128, and1Liked:false, swish:64, swishLiked:false, comments:[]
+}];
+const guestThreads = [{ id:1, cat:"bleague", title:"【サンプル】20時からキングス戦応援しよう！", updated:"1分前", momentum:120, posts:[{ no:1, name:"名無しさん@HOOPX", time:"19:40", id:"Sample", text:"登録後はこのサンプルも削除され、会員同士で自由に使えます！" }] }];
+const guestCourts = [{ id:1, name:"代々木公園コート（サンプル）", city:"東京都渋谷区", facilityType:"park", needReserve:false, hours:"24時間", mapQuery:"代々木公園 バスケットボールコート", tel:"", url:"", time:"19:00〜", format:"3x3", joined:3, max:6, isJoined:false }];
+
+const genreOptions = [{ tag:"#Bリーグ", label:"🇯🇵 Bリーグ" }, { tag:"#NBA", label:"🇺🇸 NBA" }, { tag:"#3P練習", label:"🎯 3P練習" }, { tag:"#トリックショット", label:"✨ トリックショット" }, { tag:"#草バスケ", label:"🤝 草バスケ" }, { tag:"#朝練", label:"🌅 朝練" }];
+const defaultNgWords = ["死ね", "殺す", "バカ", "アホ", "カス", "ゴミ", "クズ"];
+
+let state = {
+  lang:"ja", isRegistered:false, user:null, members:[], customTags:[],
+  posts:[...guestPosts], threads:[...guestThreads], courts:[...guestCourts],
+  notifications:[], mutedIds:[], mutedUsers:[], customNgWords:[]
+};
+
+let activeView = "home", homeTab = "all", courtSubTab = "pickup", boardCat = "all", activeThreadId = null, searchQuery = "", memberSearch = "";
+let selectedVideoFile = null, selectedVideoUrl = null, selectedVideoDuration = 0, selectedCourtId = null, selectedAvatarDataUrl = null;
+let onboardTags = new Set(), quickMapQuery = "バスケットボールコート", authMode = "edit_or_new";
+
+async function loadState() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) {
+      state = { ...state, ...JSON.parse(raw) };
+      state.members = state.members || [];
+      state.mutedIds = state.mutedIds || [];
+      state.mutedUsers = state.mutedUsers || [];
+      state.customNgWords = state.customNgWords || [];
+      if (state.isRegistered && state.user) updateLoginStreak();
+    }
+  } catch {}
+  if (state.courts.length > 0) selectedCourtId = state.courts[0].id;
+  let restored = false;
+  for (const p of state.posts) {
+    if (p.videoDbKey) {
+      const b = await loadVideoBlob(p.videoDbKey);
+      if (b) { p.videoUrl = URL.createObjectURL(b); restored = true; }
+    }
+  }
+  if (restored) renderMain();
+}
+
+function saveState() {
+  try {
+    const cleanPosts = state.posts.map(p => ({ ...p, videoUrl: null }));
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...state, posts: cleanPosts }));
+  } catch {}
+}
+
+function syncCurrentUserToMembers() {
+  if (!state.user) return;
+  const idx = state.members.findIndex(m => m.name === state.user.name);
+  if (idx >= 0) state.members[idx] = { ...state.members[idx], ...state.user };
+  else state.members.push({ ...state.user });
+}
+
+function updateLoginStreak() {
+  const u = state.user; if (!u) return;
+  const today = todayStr();
+  if (u.lastDate !== today) {
+    const diff = Math.round((new Date(today) - new Date(u.lastDate)) / 86400000);
+    u.streak = diff === 1 ? (u.streak || 1) + 1 : 1;
+    u.lastDate = today;
+    if (u.lastPostDate && Math.round((new Date(today) - new Date(u.lastPostDate)) / 86400000) > 1) u.postStreak = 0;
+    syncCurrentUserToMembers();
+    pushNotification(`🔥 ${u.streak}日連続ログイン！今日も投稿して上位表示を狙おう！`);
+    saveState();
+  }
+}
+
+function pushNotification(text) {
+  state.notifications.unshift({ id: Date.now(), text, read: false, time: "今" });
+  if (state.notifications.length > 20) state.notifications.pop();
+  saveState(); renderNotifBadge();
+  if ("Notification" in window && Notification.permission === "granted") { try { new Notification("HOOPX 🏀", { body: text }); } catch {} }
+}
+
+function requestPushPermission() {
+  if (!("Notification" in window)) return alert("非対応ブラウザです");
+  Notification.requestPermission().then(p => { if (p === "granted") { pushNotification("🔔 プッシュ通知ON!"); openNotifications(); } });
+}
+
+function renderNotifBadge() { document.getElementById("notifDot").classList.toggle("hidden", !state.notifications.some(n => !n.read)); }
+
+function openNotifications() {
+  state.notifications.forEach(n => n.read = true); saveState(); renderNotifBadge();
+  const ok = ("Notification" in window && Notification.permission === "granted");
+  document.getElementById("playerModalContent").innerHTML = `
+    <div class="flex justify-between items-center"><span class="text-sm font-bold">🔔 お知らせ</span><button onclick="closeModal('playerModal')" class="w-8 h-8 rounded-full bg-slate-800 text-slate-400">✕</button></div>
+    <div class="bg-slate-950 border border-slate-800 rounded-xl p-3 flex justify-between items-center text-xs">
+      <span>${ok ? "✅ プッシュ通知 ON" : "🔕 プッシュ通知を受ける"}</span>
+      ${!ok ? `<button onclick="requestPushPermission()" class="px-3 py-1 rounded-lg bg-orange-500 text-white font-bold">ON</button>` : ""}
+    </div>
+    <div class="space-y-2">${state.notifications.length === 0 ? `<p class="text-xs text-slate-500 text-center py-4">お知らせはありません</p>` : state.notifications.map(n => `<div class="bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs flex justify-between gap-2"><span>${esc(n.text)}</span><span class="text-[10px] text-slate-500">${n.time||""}</span></div>`).join("")}</div>`;
+  openModal("playerModal");
+}
+
+function renderAvatar(a, cls = "w-10 h-10") {
+  if (a && a.avatar) return `<img src="${a.avatar}" class="${cls} rounded-full object-cover border border-orange-500/70 shrink-0 bg-slate-800" />`;
+  return `<div class="${cls} rounded-full bg-slate-800 border border-slate-700 flex items-center justify-center font-black text-orange-400 shrink-0">${esc(a && a.name ? a.name.charAt(0) : "🏀")}</div>`;
+}
+
+function handleAvatarSelect(e) {
+  const file = e.target.files[0]; if (!file) return;
+  const r = new FileReader();
+  r.onload = ev => {
+    const img = new Image();
+    img.onload = () => {
+      const c = document.createElement("canvas"); c.width = 160; c.height = 160;
+      const m = Math.min(img.width, img.height);
+      c.getContext("2d").drawImage(img, (img.width - m)/2, (img.height - m)/2, m, m, 0, 0, 160, 160);
+      selectedAvatarDataUrl = c.toDataURL("image/jpeg", 0.8);
+      document.getElementById("avatarPreviewBox").innerHTML = `<img src="${selectedAvatarDataUrl}" class="w-full h-full object-cover" />`;
+    };
+    img.src = ev.target.result;
+  };
+  r.readAsDataURL(file);
+}
+function clearAvatar() { selectedAvatarDataUrl = null; document.getElementById("avatarInput").value = ""; document.getElementById("avatarPreviewBox").innerHTML = "🏀"; }
+
+function checkNg(txt) { return [...defaultNgWords, ...(state.customNgWords || [])].find(w => w && txt.includes(w)); }
+function muteItem(type, val) {
+  if (!confirm("非表示にしますか？")) return;
+  if (type === "user") { if (!state.mutedUsers.includes(val)) state.mutedUsers.push(val); }
+  else { if (!state.mutedIds.includes(val)) state.mutedIds.push(val); }
+  saveState(); renderMain();
+}
+function openSafetyModal() {
+  document.getElementById("playerModalContent").innerHTML = `
+    <div class="flex justify-between items-center"><span class="text-sm font-bold">🛡️ NGワード・ミュート管理</span><button onclick="closeModal('playerModal')" class="w-8 h-8 rounded-full bg-slate-800 text-slate-400">✕</button></div>
+    <div class="flex gap-2"><input id="ngInp" type="text" class="flex-1 bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-xs" placeholder="NGワード追加" /><button onclick="addNg()" class="px-3.5 py-2 rounded-xl bg-orange-500 text-xs font-bold">追加</button></div>
+    <div class="flex flex-wrap gap-1.5">${(state.customNgWords||[]).map(w=>`<span class="px-2.5 py-1 rounded-full bg-slate-800 text-xs text-rose-300">${esc(w)}</span>`).join("")}</div>
+    ${state.mutedUsers.length ? `<button onclick="state.mutedUsers=[];state.mutedIds=[];saveState();openSafetyModal();renderMain();" class="text-xs text-sky-400 underline">ミュート全解除</button>` : ""}`;
+  openModal("playerModal");
+}
+function addNg() { const w = document.getElementById("ngInp").value.trim(); if (w && !state.customNgWords.includes(w)) { state.customNgWords.push(w); saveState(); } openSafetyModal(); }
+
+function toggleLang() {
+  state.lang = state.lang === "ja" ? "en" : "ja";
+  document.getElementById("langBtn").textContent = state.lang === "ja" ? "🌐 EN" : "🌐 JP";
+  document.querySelectorAll("[data-i18n]").forEach(el => { const k = el.getAttribute("data-i18n"); if (i18n[state.lang][k]) el.textContent = t(k); });
+  saveState(); renderHeaderAuth(); renderMain();
+}
+
+function renderHeaderAuth() {
+  const a = document.getElementById("headerAuthArea");
+  a.innerHTML = state.user
+    ? `<button onclick="switchView('profile')" class="flex items-center gap-1.5 bg-slate-900 border border-slate-700 rounded-full pl-1.5 pr-2.5 py-1">${state.user.avatar ? `<img src="${state.user.avatar}" class="w-5 h-5 rounded-full object-cover"/>` : `<span class="text-[10px]">🔥${state.user.postStreak||0}</span>`}<span class="text-xs font-bold max-w-[65px] truncate">${esc(state.user.name)}</span><span class="text-[10px] font-bold text-orange-400">${esc(state.user.pos)}</span></button>`
+    : `<button onclick="openAuthModal('edit_or_new')" class="px-3 py-1 rounded-full bg-orange-500 text-white text-xs font-bold">${t("loginBtn")}</button>`;
+}
+
+function switchView(v) {
+  activeView = v; if (v !== "board") activeThreadId = null;
+  document.querySelectorAll(".bottom-nav-btn").forEach(b => b.className = `bottom-nav-btn flex flex-col items-center gap-0.5 py-1 px-2 ${b.dataset.view === v ? "text-orange-500" : "text-slate-400"}`);
+  document.getElementById("fabPost").classList.toggle("hidden", v === "board" && activeThreadId !== null);
+  window.scrollTo({ top: 0, behavior: "smooth" });
+  renderMain();
+}
+
+function filterByTag(tag) { searchQuery = tag.trim().toLowerCase(); homeTab = "all"; switchView("home"); }
+function resetFilters() { searchQuery = ""; homeTab = "all"; renderMain(); }
+const fmtTags = txt => esc(txt).replace(/(#[^\s#]+)/g, `<span onclick="filterByTag('$1')" class="text-orange-400 hover:underline cursor-pointer font-semibold">$1</span>`);
+const isFollowing = name => state.user && state.user.following && state.user.following.includes(name);
+
+// 会員同士のフォロー・フォロワー連動
+function toggleFollow(targetName) {
+  if (!state.user) { alert(t("needAuth")); return openAuthModal('edit_or_new'); }
+  if (targetName === state.user.name) return;
+  const list = state.user.following || [];
+  const i = list.indexOf(targetName);
+  const targetMember = state.members.find(m => m.name === targetName);
+
+  if (i >= 0) {
+    list.splice(i, 1);
+    if (targetMember) targetMember.followers = Math.max(0, (targetMember.followers || 0) - 1);
+  } else {
+    list.push(targetName);
+    if (targetMember) targetMember.followers = (targetMember.followers || 0) + 1;
+    pushNotification(`👤 ${targetName} をフォローしました！`);
+  }
+  state.user.following = list;
+  syncCurrentUserToMembers();
+  saveState();
+  renderMain();
+}
+
+// オンボーディング（ジャンルのみ・Botなし）
+function openOnboardingModal() { onboardTags = new Set(); renderOnboarding(); openModal("onboardingModal"); }
+function renderOnboarding() {
+  document.getElementById("onboardingContent").innerHTML = `
+    <div>
+      <div class="text-[11px] font-bold text-orange-400">🎉 登録完了！</div>
+      <h2 class="text-base font-black">あなた好みにカスタマイズしよう</h2>
+      <p class="text-xs text-slate-400 mt-1">サンプル・架空ユーザーはすべて削除されました。よく見るタグを選んでスタートできます（スキップも可能です）。</p>
+    </div>
+    <div class="flex flex-wrap gap-2">${genreOptions.map(g => `<button onclick="onboardTags.has('${g.tag}')?onboardTags.delete('${g.tag}'):onboardTags.add('${g.tag}');renderOnboarding();" class="px-3 py-1.5 rounded-full text-xs font-bold border ${onboardTags.has(g.tag)?'bg-orange-500 border-orange-500 text-white':'bg-slate-800 border-slate-700 text-slate-300'}">${g.label}</button>`).join("")}</div>
+    <div class="flex gap-2 pt-2">
+      <button onclick="finishOnboarding(true)" class="flex-1 py-3 rounded-xl bg-slate-800 text-xs font-bold">スキップして開始</button>
+      <button onclick="finishOnboarding(false)" class="flex-1 py-3 rounded-xl bg-orange-500 text-xs font-bold text-white">このタグで始める</button>
+    </div>`;
+}
+function finishOnboarding(skip) {
+  if (!skip) {
+    onboardTags.forEach(tg => { if (!state.customTags.includes(tg)) state.customTags.push(tg); });
+    pushNotification("✨ カスタマイズ完了！毎日投稿でタイムライン上位に表示されます🔥");
+  }
+  saveState(); closeModal("onboardingModal"); renderMain();
+}
+
+function renderMain() {
+  const m = document.getElementById("mainContent");
+  if (activeView === "home") renderHome(m);
+  else if (activeView === "explore") renderExplore(m);
+  else if (activeView === "board") renderBoard(m);
+  else if (activeView === "court") renderCourt(m);
+  else if (activeView === "profile") renderProfile(m);
+}
+
+function openAddTagModal() {
+  if (!state.user) return openAuthModal('edit_or_new');
+  document.getElementById("playerModalContent").innerHTML = `
+    <div class="flex justify-between items-center"><span class="text-sm font-bold">🏷️ マイタグ設定</span><button onclick="closeModal('playerModal')" class="w-8 h-8 rounded-full bg-slate-800 text-slate-400">✕</button></div>
+    <div class="flex gap-2"><input id="newTagInp" type="text" class="flex-1 bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-sm" placeholder="#朝練 など" /><button onclick="addTag()" class="px-4 py-2 rounded-xl bg-orange-500 text-xs font-bold">追加</button></div>
+    <div class="flex flex-wrap gap-2">${state.customTags.map(tg => `<span class="px-3 py-1 rounded-full bg-slate-800 text-xs text-orange-300 flex gap-1.5">${esc(tg)}<button onclick="state.customTags=state.customTags.filter(x=>x!=='${esc(tg)}');saveState();openAddTagModal();renderMain();">✕</button></span>`).join("")}</div>`;
+  openModal("playerModal");
+}
+function addTag() { let v = document.getElementById("newTagInp").value.trim(); if (!v) return; if (!v.startsWith("#")) v = "#" + v; if (!state.customTags.includes(v)) { state.customTags.push(v); saveState(); } openAddTagModal(); renderMain(); }
+
+function getPostScore(p) {
+  const m = state.members.find(x => x.name === p.author.name);
+  const streak = m ? (m.postStreak || 0) : (p.author.postStreak || 0);
+  const isToday = p.createdDate === todayStr();
+  return (streak >= 2 ? 2000 + streak * 100 : 0) + (isToday ? 800 : 0) + (isFollowing(p.author.name) ? 400 : 0);
+}
+
+function renderHome(c) {
+  const guestBar = !state.isRegistered ? `<div class="bg-orange-600/20 border-b border-orange-500/30 px-4 py-2 flex justify-between items-center text-[11px] text-orange-200"><span>プレビュー中。登録後は会員同士のみになります</span><button onclick="openAuthModal('edit_or_new')" class="px-2.5 py-1 rounded bg-orange-500 text-white font-bold">無料登録</button></div>` : "";
+  const tagsBar = `<div class="border-b border-slate-800 py-2.5 px-3 flex gap-2 overflow-x-auto scrollbar-hide"><button onclick="openAddTagModal()" class="px-3 py-1 rounded-full bg-slate-900 border border-dashed border-orange-500/60 text-[11px] font-bold text-orange-400 shrink-0">＋ マイタグ</button>${state.customTags.map(tg => `<button onclick="filterByTag('${esc(tg)}')" class="px-3 py-1 rounded-full bg-slate-900 border border-slate-700 text-[11px] font-bold shrink-0">${esc(tg)}</button>`).join("")}</div>`;
+  const tabs = [{id:"all",l:t("tabAll")},{id:"following",l:t("tabFollowing")},{id:"highlight",l:t("tabHighlight")},{id:"trick",l:t("tabTrick")},{id:"recruit",l:t("tabRecruit")}];
+  const tabsHtml = `<div class="sticky top-14 z-20 bg-slate-950/95 backdrop-blur border-b border-slate-800 flex overflow-x-auto scrollbar-hide">${tabs.map(tb => `<button onclick="homeTab='${tb.id}';renderMain();" class="flex-1 min-w-[68px] py-2.5 text-xs font-bold relative ${homeTab===tb.id?'text-white':'text-slate-400'}">${tb.l}${homeTab===tb.id?'<div class="absolute bottom-0 left-1/4 right-1/4 h-0.5 bg-orange-500"></div>':''}</button>`).join("")}</div>`;
+
+  let list = state.posts.filter(p => !state.mutedIds.includes(p.id) && !state.mutedUsers.includes(p.author.name) && (homeTab==="all" ? true : homeTab==="following" ? isFollowing(p.author.name) : p.category===homeTab) && (!searchQuery || p.text.toLowerCase().includes(searchQuery) || p.author.name.toLowerCase().includes(searchQuery)));
+  list.sort((a, b) => (getPostScore(b) - getPostScore(a)) || (b.id - a.id));
+
+  const banner = searchQuery ? `<div class="bg-slate-900 border-b border-slate-800 px-4 py-2 flex justify-between text-xs"><span>🔍 <b class="text-orange-400">${esc(searchQuery)}</b> (${list.length})</span><button onclick="resetFilters()" class="text-orange-400 font-bold">${t("clear")}</button></div>` : "";
+  const empty = `<div class="p-6 text-center space-y-3 my-6 mx-4 bg-slate-900/50 border border-slate-800 rounded-3xl"><div class="text-4xl">🏀</div><h3 class="text-sm font-bold">${homeTab==="following"?"まだ誰もフォローしていません":"まだ投稿がありません"}</h3><p class="text-xs text-slate-400">毎日・連続で投稿するとタイムライン上位に優先表示されます🔥 右下の「＋」から投稿しよう！</p><div class="flex gap-2 justify-center"><button onclick="openPostModal()" class="px-4 py-2 rounded-xl bg-orange-500 text-xs font-bold">＋ 投稿する</button><button onclick="switchView('explore')" class="px-4 py-2 rounded-xl bg-slate-800 text-xs font-bold">🔍 会員を探す</button></div></div>`;
+
+  c.innerHTML = guestBar + tagsBar + tabsHtml + banner + `<div>${list.length ? list.map(renderPostCard).join("") : empty}</div>`;
+}
+
+function renderPostCard(p) {
+  const m = state.members.find(x => x.name === p.author.name);
+  const authorObj = m || p.author;
+  const fol = isFollowing(authorObj.name);
+  const isMe = state.user && state.user.name === authorObj.name;
+  const streak = authorObj.postStreak || 0;
+  const isToday = p.createdDate === todayStr();
+
+  let boost = streak >= 2 ? `<div class="px-4 pb-1 text-[10px] font-bold text-amber-400">🔥 ${streak}日連続投稿中・上位ブースト</div>`
+    : (isToday && fol) ? `<div class="px-4 pb-1 text-[10px] font-bold text-orange-400">⭐ フォロー中・本日投稿</div>`
+    : fol ? `<div class="px-4 pb-1 text-[10px] font-bold text-orange-400">⭐ フォロー中</div>`
+    : isToday ? `<div class="px-4 pb-1 text-[10px] font-bold text-emerald-400">✨ 本日投稿ブースト</div>` : "";
+
+  const media = p.videoUrl ? `<div class="relative bg-black mt-2" ondblclick="doubleTapAnd1(${p.id},this)"><video src="${p.videoUrl}" controls playsinline class="w-full max-h-[400px] object-contain mx-auto"></video><span class="absolute top-2 right-2 bg-black/75 text-[10px] px-2 py-0.5 rounded-full font-bold">⏱ 0:${String(p.duration).padStart(2,'0')}</span></div>`
+    : p.duration ? `<div onclick="doubleTapAnd1(${p.id},this)" class="relative mt-2 h-48 bg-gradient-to-br ${p.videoGrad||'from-slate-800 to-slate-950'} flex flex-col items-center justify-center cursor-pointer"><div class="text-5xl mb-1">${p.videoIcon||'🏀'}</div><div class="text-xs font-bold bg-black/40 px-3 py-1 rounded-full">${esc(p.videoTitle||'Clip')}</div></div>` : "";
+
+  const rec = p.recruitInfo ? `<div class="mx-4 mt-2 bg-slate-900 border border-slate-800 rounded-xl p-3 text-xs space-y-1"><div>📍 ${esc(p.recruitInfo.place)} / 🏀 ${esc(p.recruitInfo.pos)} (${esc(p.recruitInfo.level)})</div><button onclick="applyRecruit(${p.id})" ${p.applied?"disabled":""} class="w-full mt-1 py-2 rounded-lg font-bold ${p.applied?"bg-emerald-500/20 text-emerald-300":"bg-blue-600 text-white"}">${p.applied?"✓ 応募済み":t("applyBtn")}</button></div>` : "";
+  const cmts = p.comments.map(c => `<div class="bg-slate-900/70 rounded-xl px-3 py-1.5 text-xs"><div class="flex justify-between"><span><b>${esc(c.user)}</b> ${esc(c.text)}</span><button onclick="toggleCommentTrans(${p.id},${c.id})" class="text-[10px] text-sky-400">🌐</button></div>${c.showTrans?`<div class="text-[11px] text-sky-300 mt-1">${esc(c.trans)}</div>`:""}</div>`).join("");
+
+  return `
+    <article class="border-b border-slate-800/80 py-3.5 ${streak>=2?'bg-amber-500/[0.03]':''}">
+      ${boost}
+      <div class="px-4 flex items-center justify-between gap-2">
+        <div onclick="showMemberCard('${esc(authorObj.name)}')" class="flex items-center gap-2.5 cursor-pointer min-w-0">
+          ${renderAvatar(authorObj, "w-10 h-10")}
+          <div class="min-w-0">
+            <div class="flex items-center gap-1.5"><span class="font-bold text-sm truncate">${esc(authorObj.name)}</span><span class="text-[10px] font-bold px-1.5 rounded bg-orange-500/20 text-orange-400">${esc(authorObj.pos)}</span></div>
+            <div class="text-[11px] text-slate-400">${esc(authorObj.area)} • ${p.time}</div>
+          </div>
+        </div>
+        <div class="flex items-center gap-1.5 shrink-0">
+          ${!isMe?`<button onclick="toggleFollow('${esc(authorObj.name)}')" class="px-2.5 py-1 rounded-full text-[10px] font-bold border ${fol?'bg-slate-800 border-slate-700 text-slate-300':'bg-orange-500 border-orange-500 text-white'}">${fol?'フォロー中':'＋ フォロー'}</button>`:""}
+          ${!isMe?`<button onclick="muteItem('post',${p.id})" class="text-slate-500 text-xs">🚫</button>`:""}
+        </div>
+      </div>
+      <div class="px-4 mt-2 space-y-1">
+        <p class="text-sm leading-relaxed">${fmtTags(p.text)}</p>
+        ${p.showTranslation?`<div class="text-xs text-sky-200 bg-sky-950/50 rounded-xl p-2">${esc(p.translatedText)}</div>`:""}
+        <button onclick="togglePostTrans(${p.id})" class="text-[11px] text-sky-400 font-semibold">${p.showTranslation?t("hideTransBtn"):t("translateBtn")}</button>
+      </div>
+      ${media}${rec}
+      <div class="px-4 pt-2.5 flex justify-between items-center text-xs">
+        <div class="flex gap-2">
+          <button onclick="toggleReaction(${p.id},'and1')" class="px-3 py-1 rounded-full font-bold border ${p.and1Liked?'bg-orange-500/20 border-orange-500 text-orange-400':'bg-slate-900 border-slate-800'}">🔥 And-1 ${p.and1}</button>
+          <button onclick="toggleReaction(${p.id},'swish')" class="px-3 py-1 rounded-full font-bold border ${p.swishLiked?'bg-amber-500/20 border-amber-400 text-amber-300':'bg-slate-900 border-slate-800'}">🏀 Swish ${p.swish}</button>
+        </div>
+        <span class="text-slate-400">💬 ${p.comments.length}</span>
+      </div>
+      <div class="px-4 mt-2 space-y-1.5">${cmts}<div class="flex gap-2"><input id="cmt-${p.id}" type="text" class="flex-1 bg-slate-900 border border-slate-800 rounded-full px-3 py-1.5 text-xs" placeholder="${t("commentPlaceholder")}" /><button onclick="addComment(${p.id},'cmt-${p.id}')" class="px-3 py-1.5 rounded-full bg-slate-800 text-orange-400 text-xs font-bold">送信</button></div></div>
+    </article>`;
+}
+
+// 発見（登録会員同士のみを検索＆フォロー）
+function renderExplore(c) {
+  const tags = new Set(state.customTags);
+  state.posts.forEach(p => { const m = p.text.match(/#[^\s#]+/g); if (m) m.forEach(x => tags.add(x)); });
+
+  const otherMembers = state.members.filter(u => (!state.user || u.name !== state.user.name) && (!memberSearch || u.name.toLowerCase().includes(memberSearch.toLowerCase()) || u.area.toLowerCase().includes(memberSearch.toLowerCase())));
+
+  c.innerHTML = `
+    <div class="p-4 space-y-5">
+      <div class="relative"><input type="text" value="${esc(searchQuery)}" onkeydown="if(event.key==='Enter')filterByTag(this.value)" placeholder="${t("searchPlaceholder")}" class="w-full bg-slate-900 border border-slate-700 rounded-2xl py-3 pl-10 pr-4 text-sm" /><span class="absolute left-3.5 top-3">🔍</span></div>
+      <div><div class="flex justify-between mb-2"><h3 class="text-xs font-bold text-slate-400">🏷️ タグ</h3><button onclick="openAddTagModal()" class="text-[11px] font-bold text-orange-400">＋ 追加</button></div>
+      <div class="flex flex-wrap gap-2">${Array.from(tags).map(tg=>`<button onclick="filterByTag('${esc(tg)}')" class="px-3 py-1.5 rounded-full bg-slate-900 border border-slate-800 text-xs text-orange-400 font-semibold">${esc(tg)}</button>`).join("") || `<p class="text-xs text-slate-500">まだタグがありません</p>`}</div></div>
+      <div class="space-y-2.5">
+        <div class="flex justify-between items-center"><h3 class="text-xs font-bold text-slate-400">👥 登録会員を探す（会員同士のみ）</h3><span class="text-[10px] text-slate-500">${state.members.length}人登録中</span></div>
+        <input type="text" value="${esc(memberSearch)}" oninput="memberSearch=this.value;renderMain();" placeholder="会員名・エリアで検索..." class="w-full bg-slate-900 border border-slate-800 rounded-xl px-3 py-2 text-xs" />
+        ${otherMembers.length ? otherMembers.map(u => { const fol = isFollowing(u.name); return `<div class="bg-slate-900 border border-slate-800 rounded-2xl p-3 flex justify-between items-center gap-2"><div onclick="showMemberCard('${esc(u.name)}')" class="flex items-center gap-2.5 min-w-0 cursor-pointer">${renderAvatar(u,"w-10 h-10")}<div class="min-w-0"><div class="text-sm font-bold truncate">${esc(u.name)} <span class="text-[10px] text-orange-400">${esc(u.pos)}</span> ${u.postStreak>=2?`<span class="text-[10px] text-amber-400">🔥${u.postStreak}日</span>`:""}</div><div class="text-[11px] text-slate-400 truncate">${esc(u.area)} • フォロワー ${u.followers||0}</div></div></div><button onclick="toggleFollow('${esc(u.name)}')" class="px-3 py-1.5 rounded-full text-xs font-bold shrink-0 ${fol?'bg-slate-800 text-slate-300':'bg-orange-500 text-white'}">${fol?'フォロー中':'＋ フォロー'}</button></div>`; }).join("")
+          : `<div class="bg-slate-900/50 border border-slate-800 rounded-2xl p-4 text-center space-y-2"><p class="text-xs text-slate-400">現在、あなた以外の登録会員はまだいません（架空Botは非表示です）。</p>${state.user ? `<button onclick="openAuthModal('add_member')" class="px-3.5 py-1.5 rounded-xl bg-slate-800 text-orange-400 text-xs font-bold">＋ 別アカウントを作成して会員同士をテスト</button>` : ""}</div>`}
+      </div>
+    </div>`;
+}
+
+function renderBoard(c) {
+  if (activeThreadId !== null) {
+    const th = state.threads.find(x => x.id === activeThreadId);
+    if (!th) { activeThreadId = null; return renderBoard(c); }
+    const vis = th.posts.filter(r => !state.mutedUsers.includes(r.id) && !checkNg(r.text));
+    c.innerHTML = `
+      <div class="flex flex-col min-h-[calc(100vh-120px)]">
+        <div class="sticky top-14 z-20 bg-slate-900 border-b border-slate-800 px-3 py-2 flex justify-between items-center gap-2">
+          <div class="flex items-center gap-2 min-w-0"><button onclick="activeThreadId=null;document.getElementById('fabPost').classList.remove('hidden');renderMain();" class="px-2.5 py-1 rounded-lg bg-slate-800 text-xs font-bold">← 一覧</button><div class="text-xs font-bold truncate">${esc(th.title)}</div></div>
+          <button onclick="openSafetyModal()" class="text-xs bg-slate-800 px-2 py-1 rounded-lg">🛡️</button>
+        </div>
+        <div class="p-3 space-y-2 flex-1">
+          <div class="bg-slate-900 border border-orange-500/30 rounded-xl p-3 text-sm font-bold text-orange-300">${esc(th.title)}</div>
+          ${vis.map(r => `<div class="bg-slate-900/80 border border-slate-800 rounded-xl p-3 space-y-1"><div class="flex justify-between text-[11px] font-mono"><div><button onclick="insertAnchor(${r.no})" class="font-black text-orange-400">${r.no}:</button> <span class="text-emerald-400 font-bold">${esc(r.name)}</span> <span class="text-slate-500">${r.time} ID:${r.id}</span></div><button onclick="muteItem('user','${esc(r.id)}')" class="text-slate-500">🚫</button></div><div class="text-[13px]">${esc(r.text).replace(/(&gt;&gt;\d+)/g,'<span class="text-sky-400 font-bold">$1</span>').replace(/\n/g,'<br>')}</div></div>`).join("")}
+        </div>
+        <div class="sticky bottom-14 bg-slate-900 border-t border-slate-800 p-3 space-y-2">
+          <label class="flex items-center gap-1.5 text-[11px] text-slate-300"><input id="boardAnon" type="checkbox" checked class="accent-orange-500"/> 匿名（名無しさん）で書く</label>
+          <div class="flex gap-2"><textarea id="boardInp" rows="2" class="flex-1 bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs" placeholder="実況・応援を書こう！"></textarea><button onclick="postReply(${th.id})" class="px-4 rounded-xl bg-orange-500 font-bold text-xs text-white">書込</button></div>
+        </div>
+      </div>`;
+    return;
+  }
+  const cats = [{id:"all",l:"すべて"},{id:"bleague",l:"🇯🇵 Bリーグ"},{id:"nba",l:"🇺🇸 NBA"},{id:"talk",l:"🗣️ 雑談"}];
+  const ths = state.threads.filter(x => boardCat === "all" || x.cat === boardCat);
+  c.innerHTML = `
+    <div class="sticky top-14 z-20 bg-slate-950 border-b border-slate-800 flex">${cats.map(x=>`<button onclick="boardCat='${x.id}';renderMain();" class="flex-1 py-2.5 text-xs font-bold relative ${boardCat===x.id?'text-orange-400':'text-slate-400'}">${x.l}${boardCat===x.id?'<div class="absolute bottom-0 left-3 right-3 h-0.5 bg-orange-500"></div>':''}</button>`).join("")}</div>
+    <div class="p-4 space-y-3">
+      <div class="flex justify-between items-center"><h2 class="text-sm font-black">🔥 実況掲示板</h2><div class="flex gap-1.5"><button onclick="openSafetyModal()" class="px-2.5 py-1.5 rounded-xl bg-slate-800 text-xs">🛡️</button><button onclick="openModal('threadModal')" class="px-3 py-1.5 rounded-xl bg-orange-500 text-white text-xs font-bold">＋ スレ作成</button></div></div>
+      ${ths.length ? ths.map(th=>`<div onclick="activeThreadId=${th.id};document.getElementById('fabPost').classList.add('hidden');renderMain();" class="bg-slate-900 border border-slate-800 rounded-2xl p-3.5 cursor-pointer space-y-1.5"><div class="flex justify-between text-[10px]"><span class="font-bold text-orange-400">${th.cat.toUpperCase()}</span><span class="text-slate-400">${th.updated} • 🔥${th.momentum}</span></div><div class="text-sm font-bold">${esc(th.title)}</div><div class="text-[11px] text-slate-400 flex justify-between"><span>${esc(th.posts[th.posts.length-1].text).slice(0,30)}</span><span class="text-orange-400 font-bold">💬 ${th.posts.length}</span></div></div>`).join("") : `<div class="p-6 text-center text-xs text-slate-500 bg-slate-900/40 rounded-2xl border border-slate-800">まだスレッドがありません。「＋ スレ作成」から作ろう！</div>`}
+    </div>`;
+}
+function insertAnchor(n) { const i = document.getElementById("boardInp"); if (i) { i.value = `>>${n}\n` + i.value; i.focus(); } }
+function postReply(id) {
+  const txt = document.getElementById("boardInp").value.trim(); if (!txt) return;
+  const bad = checkNg(txt); if (bad) return alert(`⚠️ NGワード(${bad})が含まれています`);
+  const th = state.threads.find(x => x.id === id), anon = document.getElementById("boardAnon").checked, now = new Date();
+  th.posts.push({ no:th.posts.length+1, name:(!anon && state.user)?state.user.name:"名無しさん@HOOPX", time:`${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}`, id:Math.random().toString(36).slice(2,7), text:txt });
+  th.updated = "たった今"; th.momentum += 10; saveState(); renderMain();
+}
+function createThread() {
+  if (!state.user) { alert(t("needAuth")); return openAuthModal('edit_or_new'); }
+  const cat = document.getElementById("threadBoardCat").value, title = document.getElementById("threadTitle").value.trim(), body = document.getElementById("threadFirstPost").value.trim();
+  if (!title || !body) return alert("入力してください");
+  if (checkNg(title) || checkNg(body)) return alert("⚠️ NGワードが含まれています");
+  const id = Date.now();
+  state.threads.unshift({ id, cat, title, updated:"たった今", momentum:1, posts:[{no:1, name:state.user.name, time:"Now", id:"Host1", text:body}] });
+  document.getElementById("threadTitle").value = ""; document.getElementById("threadFirstPost").value = "";
+  saveState(); closeModal("threadModal"); activeThreadId = id; document.getElementById("fabPost").classList.add("hidden"); renderMain();
+}
+
+function renderCourt(c) {
+  const sel = state.courts.find(x => x.id === selectedCourtId) || state.courts[0], rec = state.posts.filter(p => p.category === "recruit");
+  const target = sel ? sel.mapQuery : quickMapQuery;
+  c.innerHTML = `
+    <div class="sticky top-14 z-20 bg-slate-950 border-b border-slate-800 flex">
+      <button onclick="courtSubTab='pickup';renderMain();" class="flex-1 py-3 text-xs font-bold relative ${courtSubTab==='pickup'?'text-emerald-400':'text-slate-400'}">${t("pickupSub")} (${state.courts.length})${courtSubTab==='pickup'?'<div class="absolute bottom-0 left-6 right-6 h-0.5 bg-emerald-400"></div>':''}</button>
+      <button onclick="courtSubTab='team';renderMain();" class="flex-1 py-3 text-xs font-bold relative ${courtSubTab==='team'?'text-blue-400':'text-slate-400'}">${t("teamSub")} (${rec.length})${courtSubTab==='team'?'<div class="absolute bottom-0 left-6 right-6 h-0.5 bg-blue-400"></div>':''}</button>
+    </div>
+    ${courtSubTab === "pickup" ? `
+      <div class="p-4 space-y-4">
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-3 space-y-2">
+          <div class="text-xs font-bold text-emerald-400">🔍 Googleマップでコートを探して追加</div>
+          <div class="flex gap-2"><input id="qCourt" type="text" class="flex-1 bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs" placeholder="公園・体育館名" /><button onclick="quickMapQuery=document.getElementById('qCourt').value||quickMapQuery;renderMain();" class="px-3 py-2 rounded-xl bg-slate-800 text-xs font-bold">地図</button></div>
+          <div class="grid grid-cols-3 gap-1.5"><select id="qType" class="bg-slate-950 border border-slate-700 rounded-lg px-2 py-1.5 text-[11px]"><option value="park">🌳公園</option><option value="gym">🏟️体育館</option></select><input id="qTel" type="text" class="bg-slate-950 border border-slate-700 rounded-lg px-2 py-1.5 text-[11px]" placeholder="電話番号" /><input id="qUrl" type="text" class="bg-slate-950 border border-slate-700 rounded-lg px-2 py-1.5 text-[11px]" placeholder="公式HP" /></div>
+          <button onclick="addQuickCourt()" class="w-full py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold">＋ マイコートに登録</button>
+        </div>
+        <div class="rounded-2xl overflow-hidden border border-slate-800 bg-slate-900">
+          <iframe src="https://maps.google.com/maps?q=${encodeURIComponent(target)}&z=14&output=embed" class="w-full h-44 border-0" loading="lazy"></iframe>
+          <div class="p-2.5 flex justify-between items-center text-xs"><span class="font-bold truncate max-w-[200px]">📍 ${esc(target)}</span><a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(target)}" target="_blank" class="px-2.5 py-1 rounded-lg bg-emerald-600/20 text-emerald-300 font-bold">Googleマップ ↗</a></div>
+        </div>
+        <div class="space-y-2">${state.courts.length ? state.courts.map(x => `<div onclick="selectedCourtId=${x.id};renderMain();" class="p-3 rounded-2xl border cursor-pointer flex justify-between items-center ${sel&&sel.id===x.id?'bg-slate-900 border-emerald-500/60':'bg-slate-900/40 border-slate-800'}"><div><div class="text-[10px] font-bold ${x.facilityType==='gym'?'text-amber-300':'text-emerald-400'}">${x.facilityType==='gym'?'🏟️体育館(要予約)':'🌳公園(予約不要)'}</div><div class="font-bold text-sm">${esc(x.name)}</div><div class="text-[11px] text-slate-400">${esc(x.time)} • ${x.joined}/${x.max}人</div><div class="flex gap-2 mt-1">${x.tel?`<a onclick="event.stopPropagation()" href="tel:${esc(x.tel)}" class="text-[10px] bg-slate-800 px-2 py-0.5 rounded">📞${esc(x.tel)}</a>`:""}${x.url?`<a onclick="event.stopPropagation()" href="${esc(x.url)}" target="_blank" class="text-[10px] text-sky-400 bg-slate-800 px-2 py-0.5 rounded">🌐HP</a>`:""}</div></div><button onclick="event.stopPropagation();joinPickup(${x.id});" class="px-3 py-1.5 rounded-xl text-xs font-bold ${x.isJoined?'bg-emerald-500/20 text-emerald-300':'bg-emerald-500 text-slate-950'}">${x.isJoined?t("joinedBtn"):t("joinBtn")}</button></div>`).join("") : `<p class="text-xs text-slate-500 text-center py-6">マイコートがありません</p>`}</div>
+      </div>` : `<div>${rec.length ? rec.map(renderPostCard).join("") : `<p class="text-xs text-slate-500 text-center py-10">募集がありません</p>`}</div>`}`;
+}
+function addQuickCourt() {
+  if (!state.user) return openAuthModal('edit_or_new');
+  const n = document.getElementById("qCourt").value.trim(); if (!n) return alert("名前を入力してください");
+  const ft = document.getElementById("qType").value;
+  const obj = { id:Date.now(), name:n, city:state.user.area, facilityType:ft, needReserve:ft==="gym", mapQuery:n, tel:document.getElementById("qTel").value.trim(), url:document.getElementById("qUrl").value.trim(), time:"いつでも", format:"3x3", joined:1, max:10, isJoined:true };
+  state.courts.unshift(obj); selectedCourtId = obj.id; saveState(); renderMain();
+}
+
+function renderProfile(c) {
+  if (!state.user) {
+    c.innerHTML = `<div class="p-8 text-center space-y-4 mt-10"><div class="text-5xl">🏀</div><h2 class="text-lg font-bold">マイページへようこそ</h2><p class="text-xs text-slate-400">写真アイコン設定や毎日の連続投稿ブーストが使えます！</p><button onclick="openAuthModal('edit_or_new')" class="px-6 py-3 rounded-xl bg-orange-500 font-bold text-sm">${t("loginBtn")}</button></div>`;
+    return;
+  }
+  const u = state.user, my = state.posts.filter(p => p.author.name === u.name);
+  c.innerHTML = `
+    <div class="p-4 space-y-5">
+      <div class="bg-gradient-to-br from-slate-900 to-slate-950 border border-slate-800 rounded-3xl p-5 space-y-3.5">
+        <div class="flex justify-between items-center">
+          <div class="flex items-center gap-3">${renderAvatar(u,"w-14 h-14")}<div><h2 class="text-lg font-black">${esc(u.name)}</h2><p class="text-xs text-slate-400">📍 ${esc(u.area)} • 🔥連続投稿 ${u.postStreak||0}日</p></div></div>
+          <button onclick="openAuthModal('edit_or_new')" class="px-3 py-1.5 rounded-full bg-slate-800 border border-slate-700 text-xs font-bold">${t("editProfile")}</button>
+        </div>
+        <div class="flex gap-4 text-xs"><span><b>${(u.following||[]).length}</b> <span class="text-slate-400">フォロー中</span></span><span><b>${u.followers||0}</b> <span class="text-slate-400">フォロワー</span></span><span><b>${my.length}</b> <span class="text-slate-400">投稿</span></span></div>
+        <div class="grid grid-cols-3 gap-2 text-center"><div class="bg-slate-950 rounded-2xl p-2 border border-slate-800"><div class="text-[10px] text-slate-400">Pos</div><div class="font-black text-orange-400">${esc(u.pos)}</div></div><div class="bg-slate-950 rounded-2xl p-2 border border-slate-800"><div class="text-[10px] text-slate-400">Height</div><div class="font-black">${u.height?u.height+"cm":"-"}</div></div><div class="bg-slate-950 rounded-2xl p-2 border border-slate-800"><div class="text-[10px] text-slate-400">Exp</div><div class="font-black">${esc(u.exp||"-")}</div></div></div>
+        <p class="text-xs text-slate-300 bg-slate-950/60 p-3 rounded-xl">${esc(u.bio||"-")}</p>
+      </div>
+      <div><h3 class="text-xs font-bold text-slate-400 mb-2">あなたの投稿 (${my.length})</h3>${my.length?my.map(renderPostCard).join(""):`<p class="text-xs text-slate-500 text-center py-6">まだ投稿がありません</p>`}</div>
+      <div class="pt-3 border-t border-slate-900 flex flex-wrap justify-center gap-4 text-[11px]">
+        <button onclick="openAccountSwitchModal()" class="text-orange-400 font-bold underline">🔄 別アカウント追加/切替</button>
+        <button onclick="openSafetyModal()" class="text-slate-400 underline">🛡️ NGワード</button>
+        <button onclick="if(confirm('すべて初期化しますか？')){localStorage.removeItem('${STORAGE_KEY}');indexedDB.deleteDatabase('${VIDEO_DB}');location.reload();}" class="text-slate-500 underline">初期化</button>
+      </div>
+    </div>`;
+}
+
+function openAccountSwitchModal() {
+  document.getElementById("playerModalContent").innerHTML = `
+    <div class="flex justify-between items-center"><span class="text-sm font-bold">🔄 会員アカウント切替・追加</span><button onclick="closeModal('playerModal')" class="w-8 h-8 rounded-full bg-slate-800 text-slate-400">✕</button></div>
+    <p class="text-xs text-slate-400">別の会員アカウントを追加してログインすると、会員同士のフォローやコメントをテストできます。</p>
+    <div class="space-y-2">
+      ${state.members.map(m => `<button onclick="switchToMember('${esc(m.name)}')" class="w-full p-3 rounded-xl border flex justify-between items-center ${state.user&&state.user.name===m.name?'bg-orange-500/15 border-orange-500':'bg-slate-950 border-slate-800'}"><div class="flex items-center gap-2.5">${renderAvatar(m,"w-8 h-8")}<span class="text-xs font-bold">${esc(m.name)} (${esc(m.pos)})</span></div><span class="text-[10px] font-bold text-orange-400">${state.user&&state.user.name===m.name?'ログイン中':'切替'}</span></button>`).join("")}
+    </div>
+    <button onclick="closeModal('playerModal');openAuthModal('add_member');" class="w-full py-2.5 rounded-xl bg-orange-500 text-xs font-bold text-white">＋ 新しい会員を追加登録</button>`;
+  openModal("playerModal");
+}
+
+function switchToMember(name) {
+  const m = state.members.find(x => x.name === name); if (!m) return;
+  state.user = { ...m }; saveState(); closeModal("playerModal"); renderHeaderAuth(); renderMain();
+}
+
+function showMemberCard(name) {
+  const m = state.members.find(x => x.name === name);
+  const p = state.posts.find(x => x.author.name === name);
+  const a = m || (p ? p.author : null); if (!a) return;
+  const fol = isFollowing(a.name), isMe = state.user && state.user.name === a.name;
+  document.getElementById("playerModalContent").innerHTML = `
+    <div class="flex justify-between items-center"><span class="text-xs font-bold text-orange-400">🏀 PLAYER STATS</span><button onclick="closeModal('playerModal')" class="w-8 h-8 rounded-full bg-slate-800 text-slate-400">✕</button></div>
+    <div class="flex justify-between items-center"><div class="flex items-center gap-3">${renderAvatar(a,"w-14 h-14")}<div><div class="text-lg font-black">${esc(a.name)}</div><div class="text-xs text-slate-400">📍 ${esc(a.area)} • フォロワー ${a.followers||0}</div></div></div>${!isMe?`<button onclick="toggleFollow('${esc(a.name)}');showMemberCard('${esc(a.name)}');" class="px-3.5 py-1.5 rounded-full text-xs font-bold ${fol?'bg-slate-800':'bg-orange-500'}">${fol?'フォロー中':'＋ フォロー'}</button>`:""}</div>
+    <div class="grid grid-cols-3 gap-2 text-center"><div class="bg-slate-950 rounded-xl p-2"><div class="text-[10px] text-slate-400">Pos</div><div class="font-black text-orange-400">${esc(a.pos)}</div></div><div class="bg-slate-950 rounded-xl p-2"><div class="text-[10px] text-slate-400">Height</div><div class="font-black">${a.height?a.height+"cm":"-"}</div></div><div class="bg-slate-950 rounded-xl p-2"><div class="text-[10px] text-slate-400">Streak</div><div class="font-black text-amber-400">🔥${a.postStreak||0}日</div></div></div>
+    <p class="text-xs bg-slate-950 p-3 rounded-xl">${esc(a.bio||"-")}</p>`;
+  openModal("playerModal");
+}
+
+function toggleReaction(id, tp) { const p = state.posts.find(x => x.id === id); if (!p) return; if (tp==="and1"){p.and1Liked=!p.and1Liked;p.and1+=p.and1Liked?1:-1;}else{p.swishLiked=!p.swishLiked;p.swish+=p.swishLiked?1:-1;} saveState(); renderMain(); }
+function doubleTapAnd1(id, el) { const p = state.posts.find(x => x.id === id); if (p && !p.and1Liked) { p.and1Liked = true; p.and1++; saveState(); } const d = document.createElement("div"); d.textContent = "🔥"; d.className = "absolute left-1/2 top-1/2 text-6xl animate-pop z-20"; el.appendChild(d); setTimeout(renderMain, 550); }
+function togglePostTrans(id) { const p = state.posts.find(x => x.id === id); if (p) { p.showTranslation = !p.showTranslation; renderMain(); } }
+function toggleCommentTrans(pid, cid) { const p = state.posts.find(x => x.id === pid); const c = p && p.comments.find(x => x.id === cid); if (c) { c.showTrans = !c.showTrans; renderMain(); } }
+function addComment(pid, inpId) { if (!state.user) return openAuthModal('edit_or_new'); const v = document.getElementById(inpId).value.trim(); if (!v) return; if (checkNg(v)) return alert("⚠️ NGワードが含まれています"); state.posts.find(x => x.id === pid).comments.push({ id:Date.now(), user:state.user.name, text:v, trans:"[Translated] "+v, showTrans:false }); saveState(); renderMain(); }
+function applyRecruit(id) { if (!state.user) return openAuthModal('edit_or_new'); const p = state.posts.find(x => x.id === id); if (p) { p.applied = true; saveState(); alert(t("appliedMsg")); renderMain(); } }
+function joinPickup(id) { if (!state.user) return openAuthModal('edit_or_new'); const g = state.courts.find(x => x.id === id); if (g) { g.isJoined = !g.isJoined; g.joined += g.isJoined ? 1 : -1; saveState(); renderMain(); } }
+function openModal(id) { document.getElementById(id).classList.remove("hidden"); }
+function closeModal(id) { document.getElementById(id).classList.add("hidden"); }
+
+function openAuthModal(mode = "edit_or_new") {
+  authMode = mode;
+  document.getElementById("authModalTitle").textContent = mode === "add_member" ? "新規会員アカウント追加" : (state.user ? "プロフィール編集" : t("registerTitle"));
+  if (mode !== "add_member" && state.user) {
+    document.getElementById("regName").value = state.user.name; document.getElementById("regPos").value = state.user.pos;
+    document.getElementById("regHeight").value = state.user.height; document.getElementById("regExp").value = state.user.exp;
+    document.getElementById("regArea").value = state.user.area; document.getElementById("regBio").value = state.user.bio;
+    selectedAvatarDataUrl = state.user.avatar || null;
+  } else {
+    document.getElementById("regName").value = ""; document.getElementById("regHeight").value = "";
+    document.getElementById("regExp").value = ""; document.getElementById("regArea").value = ""; document.getElementById("regBio").value = "";
+    selectedAvatarDataUrl = null;
+  }
+  document.getElementById("avatarPreviewBox").innerHTML = selectedAvatarDataUrl ? `<img src="${selectedAvatarDataUrl}" class="w-full h-full object-cover" />` : "🏀";
+  openModal("authModal");
+}
+
+function saveUserAccount() {
+  const name = document.getElementById("regName").value.trim(); if (!name) return alert("名前を入力してください");
+  const isFirstEver = !state.isRegistered;
+  const isNewMember = authMode === "add_member" || isFirstEver;
+  if (authMode === "add_member" && state.members.some(m => m.name === name)) return alert("そのプレイヤー名は既に登録されています");
+
+  const oldName = state.user ? state.user.name : name;
+  state.user = {
+    name, avatar: selectedAvatarDataUrl, pos: document.getElementById("regPos").value,
+    height: document.getElementById("regHeight").value || "", exp: document.getElementById("regExp").value || "1年",
+    area: document.getElementById("regArea").value.trim() || "Japan", bio: document.getElementById("regBio").value.trim() || "バスケ大好き！",
+    streak: isNewMember ? 1 : state.user.streak, lastDate: todayStr(),
+    postStreak: isNewMember ? 0 : (state.user.postStreak || 0), lastPostDate: isNewMember ? null : state.user.lastPostDate,
+    following: isNewMember ? [] : (state.user.following || []), followers: isNewMember ? 0 : (state.user.followers || 0)
+  };
+
+  if (isFirstEver) {
+    // 初回会員登録時はすべてのサンプル・架空プレイヤーをリセット
+    state.isRegistered = true; state.posts = []; state.threads = []; state.courts = []; state.customTags = [];
+    selectedCourtId = null; state.notifications = []; state.members = [];
+  } else if (!isNewMember && oldName !== name) {
+    const idx = state.members.findIndex(m => m.name === oldName);
+    if (idx >= 0) state.members.splice(idx, 1);
+  }
+
+  if (!isNewMember) {
+    state.posts.forEach(p => { if (p.author.name === oldName) { p.author.name = name; p.author.avatar = selectedAvatarDataUrl; p.author.pos = state.user.pos; } });
+  }
+  syncCurrentUserToMembers();
+  saveState(); closeModal("authModal"); renderHeaderAuth(); renderNotifBadge();
+  if (isFirstEver) openOnboardingModal(); else renderMain();
+}
+
+function openPostModal() { if (!state.user) { alert(t("needAuth")); return openAuthModal('edit_or_new'); } openModal("postModal"); }
+function togglePostFields() { const c = document.getElementById("postCategory").value; document.getElementById("recruitFields").classList.toggle("hidden", c!=="recruit"); document.getElementById("pickupFields").classList.toggle("hidden", c!=="pickup"); }
+
+function handleVideoSelect(e) {
+  const f = e.target.files[0]; if (!f) return;
+  const u = URL.createObjectURL(f), v = document.createElement("video"); v.preload = "metadata";
+  v.onloadedmetadata = () => {
+    if (v.duration > 60) { alert(t("videoTooLong")); e.target.value = ""; selectedVideoFile = null; selectedVideoUrl = null; document.getElementById("videoPreview").classList.add("hidden"); }
+    else { selectedVideoFile = f; selectedVideoUrl = u; selectedVideoDuration = Math.max(1, Math.round(v.duration)); const pr = document.getElementById("videoPreview"); pr.src = u; pr.classList.remove("hidden"); document.getElementById("videoStatus").textContent = `OK (${selectedVideoDuration}s)`; }
+  };
+  v.src = u;
+}
+
+async function submitPost() {
+  const cat = document.getElementById("postCategory").value, text = document.getElementById("postText").value.trim();
+  if (!text) return alert("コメントを入力してください");
+  if (checkNg(text)) return alert("⚠️ NGワードが含まれています");
+
+  const today = todayStr();
+  if (state.user.lastPostDate !== today) {
+    const diff = state.user.lastPostDate ? Math.round((new Date(today) - new Date(state.user.lastPostDate)) / 86400000) : 0;
+    state.user.postStreak = diff === 1 ? (state.user.postStreak || 0) + 1 : 1;
+    state.user.lastPostDate = today;
+    syncCurrentUserToMembers();
+    if (state.user.postStreak >= 2) pushNotification(`🔥 ${state.user.postStreak}日連続投稿達成！あなたの投稿がタイムライン上位にブーストされました！`);
+  }
+
+  let videoDbKey = null;
+  if (selectedVideoFile) { videoDbKey = "vid_" + Date.now(); await saveVideoBlob(videoDbKey, selectedVideoFile); }
+
+  if (cat === "pickup") {
+    const cn = document.getElementById("pickCourt").value.trim() || "公園コート", ct = document.getElementById("pickCity").value.trim() || state.user.area, ft = document.getElementById("pickFacility").value;
+    const nc = { id:Date.now(), name:cn, city:ct, facilityType:ft, needReserve:ft==="gym", mapQuery:`${cn} ${ct}`, tel:document.getElementById("pickTel").value.trim(), url:document.getElementById("pickUrl").value.trim(), time:document.getElementById("pickTime").value||"調整中", format:document.getElementById("pickFormat").value, joined:1, max:Number(document.getElementById("pickMax").value)||8, isJoined:true };
+    state.courts.unshift(nc); selectedCourtId = nc.id;
+  }
+
+  const np = {
+    id: Date.now(), author: { ...state.user },
+    category: cat === "pickup" ? "recruit" : cat, time: "たった今", createdDate: today, text,
+    translatedText: "[Translated] " + text, showTranslation: false, duration: selectedVideoUrl ? selectedVideoDuration : null,
+    videoUrl: selectedVideoUrl, videoDbKey, and1: 0, and1Liked: false, swish: 0, swishLiked: false, comments: []
+  };
+  if (cat === "recruit") np.recruitInfo = { place:document.getElementById("recArea").value||state.user.area, pos:document.getElementById("recPos").value||"全Pos", level:document.getElementById("recLevel").value||"エンジョイ" };
+
+  state.posts.unshift(np); saveState();
+  document.getElementById("postText").value = ""; document.getElementById("videoInput").value = ""; document.getElementById("videoPreview").classList.add("hidden");
+  selectedVideoFile = null; selectedVideoUrl = null;
+  closeModal("postModal");
+  if (cat === "pickup") { courtSubTab = "pickup"; switchView("court"); } else switchView("home");
+}
+
+loadState().then(() => { renderHeaderAuth(); renderNotifBadge(); renderMain(); });
+</script>
+</body>
+</html>
